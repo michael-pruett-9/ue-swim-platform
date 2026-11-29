@@ -53,6 +53,19 @@ def get_all_swimmers(database_path=DEFAULT_DATABASE_PATH, *, status=None):
         return [dict(row) for row in connection.execute(query + ' ORDER BY id', parameters)]
 
 
+def update_swimmer_status(swimmer_id, status, database_path=DEFAULT_DATABASE_PATH):
+    """Change status only; the connection context commits or rolls back safely."""
+    if status not in ('active', 'historical'):
+        raise ValueError('Status must be active or historical.')
+    with connect_database(database_path) as connection:
+        cursor = connection.execute('UPDATE swimmers SET status = ? WHERE id = ?', (status, swimmer_id))
+        if cursor.rowcount == 0:
+            return None
+        return dict(connection.execute(
+            'SELECT id, name, status FROM swimmers WHERE id = ?', (swimmer_id,)
+        ).fetchone())
+
+
 def get_swimmer_schedule(swimmer_id, database_path=DEFAULT_DATABASE_PATH):
     with connect_database(database_path) as connection:
         return [dict(row) for row in connection.execute('''

@@ -6,7 +6,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field, model_validator
 
 from conflict_detection import find_conflicts
-from database import DEFAULT_DATABASE_PATH, get_all_swimmers
+from database import DEFAULT_DATABASE_PATH, get_all_swimmers, update_swimmer_status
 from practice_ranking import rank_practice_windows, recommend_practice_windows
 
 
@@ -105,6 +105,25 @@ def swimmers(
         return get_all_swimmers(database_path, status=status)
     except sqlite3.OperationalError as error:
         raise HTTPException(status_code=503, detail='Swimmer database unavailable. Initialize and seed the local database.') from error
+
+
+class SwimmerStatusUpdate(BaseModel):
+    status: Literal['active', 'historical']
+
+
+@app.patch('/api/swimmers/{swimmer_id}/status', response_model=SwimmerIdentity)
+def change_swimmer_status(
+    swimmer_id: str,
+    request: SwimmerStatusUpdate,
+    database_path: Annotated[Path, Depends(get_database_path)],
+):
+    try:
+        swimmer = update_swimmer_status(swimmer_id, request.status, database_path)
+    except sqlite3.Error as error:
+        raise HTTPException(status_code=503, detail='Unable to update swimmer status. Check the swimmer database and try again.') from error
+    if swimmer is None:
+        raise HTTPException(status_code=404, detail='Swimmer not found.')
+    return swimmer
 
 
 @app.get("/api/health")

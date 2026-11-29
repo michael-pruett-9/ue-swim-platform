@@ -18,7 +18,7 @@ class SchedulingApiTests(unittest.IsolatedAsyncioTestCase):
         app.dependency_overrides[get_database_path] = lambda: self.database_path
         self.addCleanup(app.dependency_overrides.pop, get_database_path)
 
-    async def request(self, path, payload=None):
+    async def request(self, path, payload=None, method=None):
         messages = []
 
         async def receive():
@@ -29,7 +29,7 @@ class SchedulingApiTests(unittest.IsolatedAsyncioTestCase):
 
         await app({
             "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1",
-            "method": "GET" if payload is None else "POST", "scheme": "http",
+            "method": method or ("GET" if payload is None else "POST"), "scheme": "http",
             "path": path, "raw_path": path.encode(), "query_string": b"",
             "root_path": "", "headers": [(b"content-type", b"application/json")],
             "server": ("localhost", 8000), "client": ("localhost", 12345),
