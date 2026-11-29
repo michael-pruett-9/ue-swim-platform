@@ -4,6 +4,7 @@ import WeeklyCalendar from './components/WeeklyCalendar.jsx';
 import PerformanceView from './components/PerformanceView.jsx';
 import SwimmerView from './components/SwimmerView.jsx';
 import TimeSelector from './components/TimeSelector.jsx';
+import CoachRoster from './components/CoachRoster.jsx';
 
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const transitionOptions = [0, 5, 10, 15, 30];
@@ -77,8 +78,6 @@ function SwimmerSchedule({ swimmer }) {
 function CoachView({ onSwitchRole }) {
   const [section, setSection] = useState('Dashboard');
   const [calendarSwimmerId, setCalendarSwimmerId] = useState('');
-  const [selectedSwimmerId, setSelectedSwimmerId] = useState(mockSchedules[0].id);
-  const selectedSwimmer = mockSchedules.find((swimmer) => swimmer.id === selectedSwimmerId);
   const [status, setStatus] = useState('Checking...');
   const [day, setDay] = useState(weekdays[0]);
   const [practiceStartTime, setPracticeStartTime] = useState('');
@@ -242,25 +241,7 @@ function CoachView({ onSwitchRole }) {
           swimmerId={calendarSwimmerId} onSwimmerChange={setCalendarSwimmerId} />
       )}
       {section === 'Performance' && <PerformanceView />}
-      {section === 'Roster' && (
-        <section aria-labelledby="roster-heading">
-          <h2 id="roster-heading">Roster</h2>
-          <p>Fictional prototype data. Select a swimmer to view their class schedule.</p>
-          <div className="roster-layout">
-            <ul className="roster-list" aria-label="Swimmers">
-              {mockSchedules.map((swimmer) => (
-                <li key={swimmer.id}>
-                  <button type="button" aria-pressed={selectedSwimmerId === swimmer.id}
-                    onClick={() => setSelectedSwimmerId(swimmer.id)}>{swimmer.name}</button>
-                </li>
-              ))}
-            </ul>
-            <div className="panel" aria-live="polite">
-              <SwimmerSchedule swimmer={selectedSwimmer} />
-            </div>
-          </div>
-        </section>
-      )}
+      {section === 'Roster' && <CoachRoster renderSchedule={(swimmer) => <SwimmerSchedule swimmer={swimmer} />} />}
       {section === 'Scheduling' && (
         <section aria-labelledby="scheduling-heading">
           <h2 id="scheduling-heading">Scheduling</h2>

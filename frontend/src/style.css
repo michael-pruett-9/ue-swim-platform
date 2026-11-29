@@ -81,6 +81,7 @@ fieldset button { grid-column: 1 / -1; justify-self: start; margin-top: 4px; }
 .roster-layout { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr); gap: 24px; align-items: start; }
 .roster-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 7px; }
 .roster-list button { width: 100%; text-align: left; }
+.roster-status { display: block; font-size: 0.8rem; font-weight: 400; color: var(--muted); }
 .roster-list button[aria-pressed='true'] { background: var(--purple-light); color: #382054; border-color: #9878b8; border-left: 4px solid var(--purple); }
 .roster-layout .panel li { padding: 8px 0; border-bottom: 1px solid #eeeaf2; }
 .calendar-scroll { padding-bottom: 16px; }
