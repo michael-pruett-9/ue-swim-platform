@@ -1,6 +1,6 @@
 ﻿# UE Swimming & Diving Scheduling and Performance Platform
 
-A two-semester senior Computer Science project for the University of Evansville Swimming & Diving team. The November 2026 local prototype combines practice scheduling and fictional multi-season swimming analytics in Coach and Swimmer experiences. A tested SQLite foundation prepares for future runtime persistence; the running application still uses frontend mock datasets.
+A two-semester senior Computer Science project for the University of Evansville Swimming & Diving team. The November 2026 local prototype combines practice scheduling, fictional multi-season swimming analytics, and database-backed roster management in Coach and Swimmer experiences. SQLite now provides persistent swimmer identity and Active/Historical roster status, while several remaining prototype datasets continue to use local fictional frontend data.
 
 ## Prototype Screenshots
 
@@ -30,17 +30,20 @@ Class schedules, team schedules, and meet results are spread across multiple sys
 - Weekly calendars, individual roster schedule viewing, and responsive purple-and-neutral styling.
 - Fictional 2025-26 and 2026-27 performance seasons with varied individual SCY specialties, career personal bests, latest times, and improvement information.
 - Interactive SVG progression graphs, season comparison, and independently filtered Results History.
-- SQLite schema, initialization, fictional seeding, read helpers, and database tests, isolated from the running application.
+- SQLite schema, initialization, fictional seeding, read helpers, and database tests.
+- Database-backed swimmer identities and Active/Historical roster status exposed through FastAPI.
+- Coach Roster filters for Active, Historical, and All swimmers, with persistent Archive and Restore actions.
+- Current conflict detection and practice-time recommendations include only database-backed Active swimmers while preserving Historical swimmer records.
 
 ## Coach Prototype
 
 Coach navigation contains Dashboard, Scheduling, Calendar, Performance, and Roster.
 
-Scheduling retains **Check a Practice Time** and **Find Best Practice Times**. For recommendations, the Coach chooses weekday, earliest start, latest end, duration, and transition time. Supported durations are 30, 45, 60, 75, 90, 105, and 120 minutes. Python generates candidate starts every 15 minutes within the bounds and ranks candidates by conflicting-swimmer count, preserving chronological order for ties. All 20 fictional swimmers are included.
+Scheduling retains **Check a Practice Time** and **Find Best Practice Times**. For recommendations, the Coach chooses weekday, earliest start, latest end, duration, and transition time. Supported durations are 30, 45, 60, 75, 90, 105, and 120 minutes. Python generates candidate starts every 15 minutes within the bounds and ranks candidates by conflicting-swimmer count, preserving chronological order for ties. Current scheduling calculations use database-backed roster status: only Active swimmers participate in conflict detection and practice-time recommendations. Historical swimmers remain preserved for appropriate roster and history views.
 
 The interface initially displays the five best recommendations, labels the first **Best Option**, reports the total valid-window count, lists conflicts and swimmer names, and offers **Show All Options** / **Show Top 5**. User-facing scheduling times use AM/PM; API values remain 24-hour HH:MM.
 
-Calendar shows mock team events with an optional swimmer class overlay. Roster shows one selected swimmer's schedule. Performance allows browsing all fictional swimmers and their tracked events:
+Calendar shows mock team events with an optional swimmer class overlay. Roster loads swimmer identities and Active/Historical status from SQLite through FastAPI while class schedule details still come from the existing fictional schedule dataset. Coaches can filter the roster by Active, Historical, or All swimmers and can archive or restore swimmers without deleting their existing records. Performance allows browsing all fictional swimmers and their tracked events:
 
 - Single-season progression defaults to the most recent season, with an All seasons option.
 - Mouse, keyboard, and touch point interactions expose meet/date, time, career PB status, previous-result change, and distance from PB where applicable.
@@ -58,7 +61,7 @@ Select one fictional swimmer on the landing screen, then enter Dashboard, Calend
 - Frontend: React, Vite, JavaScript, plain CSS, SVG charts, and React state navigation; no routing or charting library.
 - Backend: Python, FastAPI, Uvicorn, venv, and pip.
 - Database foundation: SQLite through Python's built-in sqlite3, with no ORM.
-- Runtime data: local fictional JavaScript datasets; SQLite is not yet the application's runtime data source.
+- Runtime data: hybrid prototype architecture. SQLite is the runtime source of truth for swimmer identity and Active/Historical status, while class schedules, performance displays, calendar data, and several other prototype datasets still use local fictional JavaScript data.
 - Validation: Python unittest, frontend production build, and a Node performance-data validation script.
 - Development connection: Vite proxies /api from port 5173 to FastAPI on port 8000.
 
@@ -68,6 +71,8 @@ Current endpoints:
 - POST /api/conflicts
 - POST /api/rank-practice-windows (retained API for supplied candidates)
 - POST /api/recommend-practice-windows (dynamic recommendations used by Coach Scheduling)
+- GET /api/swimmers
+- PATCH /api/swimmers/{swimmer_id}/status
 
 Automatic API documentation routes are disabled.
 
@@ -155,9 +160,9 @@ Invoke-RestMethod http://127.0.0.1:8000/api/health
 
 It returns a status of `ok`. The Coach view also displays backend connection status. To check the frontend production build, run `npm run build` from `frontend`. This generates ignored `dist/` files; it does not deploy the application. The `/api` proxy is a development configuration.
 
-### Optional database foundation setup
+### Local database setup
 
-The UI does not require database initialization. To initialize, seed, and inspect the separate local database, run from the repository root:
+The current prototype uses SQLite at runtime for swimmer identity and Active/Historical roster status. If the local database has not already been initialized and seeded, run the following commands from the repository root:
 
 ```powershell
 .\backend\.venv\Scripts\python.exe -B backend/database.py
@@ -165,7 +170,7 @@ The UI does not require database initialization. To initialize, seed, and inspec
 .\backend\.venv\Scripts\python.exe -B backend/database.py --inspect
 ```
 
-The generated backend/data/prototype.sqlite3 file is ignored by Git. The schema covers swimmers, seasons, class entries, meets, events, results, and team events. Multiple results may share a swimmer/event/meet; each result has its own unique ID. Swimmer status supports active/historical in the schema only; runtime behavior does not use it yet. See [database documentation](backend/DATABASE.md) for seed sources, repeat-run behavior, read helpers, and limitations.
+The generated backend/data/prototype.sqlite3 file is ignored by Git. The schema covers swimmers, seasons, class entries, meets, events, results, and team events. Multiple results may share a swimmer/event/meet; each result has its own unique ID. Swimmer status supports Active/Historical behavior at runtime. Coach Roster can archive or restore swimmers, these changes persist in SQLite, and only Active swimmers participate in current scheduling calculations. See [database documentation](backend/DATABASE.md) for seed sources, repeat-run behavior, read helpers, and limitations.
 
 ## Running Backend Tests
 
@@ -193,26 +198,33 @@ The role selector is not authentication. Mock datasets are bundled with the fron
 
 ## Current Status
 
-Working local prototype, **November 2026**. Steps 8, 9, and 10A are complete: dynamic scheduling recommendations; Coach/Swimmer views, calendars, roster browsing; multi-season fictional histories, interactive progression, season comparison, history filtering; and a seeded/tested relational SQLite foundation.
+Working local prototype, **November 2026**. First-semester Phase I development is intentionally paused after Step 10D-1.
 
-The running application still uses frontend mock datasets and submitted schedules. Full database-backed runtime persistence is not implemented. Neither are real authentication/authorization, real private athlete data, SwimCloud integration, meet-result uploads/imports, goal tracking, practice logging, or production deployment/application packaging.
+Completed work includes dynamic scheduling recommendations; Coach and Swimmer views; weekly calendars; multi-season fictional performance histories; interactive progression graphs; season comparison; Results History filtering; a seeded/tested SQLite relational foundation; database-backed swimmer identities and roster status; Active/Historical roster filtering; persistent Coach archive/restore controls; and scheduling calculations that automatically exclude Historical swimmers.
 
-Scheduling examines submitted class schedules; calendar team events are not automatically included. Overnight intervals and cross-day transitions are unsupported. The calendar is an undated fictional week. Season comparisons align meet order, not equivalent meet conditions. The schema supports multiple swims per event/meet but does not implement round/heat workflows.
+The application currently uses a hybrid data architecture. SQLite is the runtime source of truth for swimmer identity and Active/Historical status. Class schedule details, performance displays, calendar team events, and several other prototype datasets still use existing fictional frontend data even though equivalent relational records have been seeded into SQLite.
+
+Real authentication/authorization, real private athlete data, SwimCloud integration, meet-result uploads/imports, adding/editing swimmers, goal tracking, practice logging, and production deployment/application packaging are not implemented.
+
+Scheduling examines current Active swimmers' submitted class schedules; calendar team events are not automatically included. Overnight intervals and cross-day transitions are unsupported. The calendar is an undated fictional week. Season comparisons align meet order rather than equivalent meet conditions. The database schema supports multiple swims per event/meet but does not yet implement round/heat workflows.
 
 ## Future Work
 
-The intentional next-step order is:
+First-semester implementation ends at the current Phase I checkpoint. Planned next-semester development is:
 
-1. Step 10C - Active vs. historical swimmer behavior.
-2. Step 10D - Coach roster management.
-3. Step 10B - Meet-results import workflow.
-4. Step 11 - Athlete/team goals and optional practice logging/progression.
-5. Step 12 - Authentication, deployment, and application packaging.
-6. Step 13 - Client feedback and usability testing.
+1. Step 10D-2 - Add new swimmers through Coach roster management.
+2. Step 10D-3 - Edit swimmer information and continue roster-management tools.
+3. Continue migrating remaining runtime mock datasets to database-backed reads where appropriate.
+4. Step 10B - Meet-results import workflow.
+5. Step 11 - Athlete/team goals and optional practice logging/progression.
+6. Step 12 - Authentication, real permissions, deployment, and application packaging.
+7. Step 13 - Expanded client feedback and usability testing.
 
-Database-backed runtime data will be introduced incrementally. Future roster behavior should preserve historical performances: active swimmers would participate in current scheduling, while historical swimmers remain available for appropriate history/performance viewing. This runtime distinction is not implemented yet.
+Roster development should continue preserving historical athlete information rather than permanently deleting useful records. Active swimmers represent the current team and participate in current scheduling calculations, while Historical swimmers remain available for appropriate roster, performance, and records use.
 
-A future Coach import workflow could upload an appropriate meet-results file, extract supported swimmer/event/result/meet metadata, preview it, resolve unmatched records or duplicates, and confirm saving. Approved real-data imports or external integrations may be explored; SwimCloud must not be a runtime requirement. Additional testing and continued UI refinement remain ongoing priorities.
+A future Coach import workflow may allow an appropriate meet-results file to be uploaded, parsed for supported swimmer/event/result/meet information, previewed, checked for unmatched records or duplicates, and explicitly confirmed before storage. SwimCloud or another external service should not be required for the application to function.
+
+Additional database migration, automated testing, client feedback, and UI refinement will continue incrementally rather than through a large application rewrite.
 
 ## Documentation
 
