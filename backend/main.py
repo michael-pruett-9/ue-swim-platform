@@ -1,9 +1,12 @@
 from typing import Annotated, Literal
+from pathlib import Path
+import sqlite3
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field, model_validator
 
 from conflict_detection import find_conflicts
+from database import DEFAULT_DATABASE_PATH, get_all_swimmers
 from practice_ranking import rank_practice_windows, recommend_practice_windows
 
 
@@ -80,6 +83,28 @@ class RecommendationRequest(BaseModel):
 
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+
+def get_database_path():
+    """Overridable dependency so API tests use temporary databases."""
+    return DEFAULT_DATABASE_PATH
+
+
+class SwimmerIdentity(BaseModel):
+    id: str
+    name: str
+    status: Literal['active', 'historical']
+
+
+@app.get('/api/swimmers', response_model=list[SwimmerIdentity])
+def swimmers(
+    database_path: Annotated[Path, Depends(get_database_path)],
+    status: Literal['active', 'historical'] | None = None,
+):
+    try:
+        return get_all_swimmers(database_path, status=status)
+    except sqlite3.OperationalError as error:
+        raise HTTPException(status_code=503, detail='Swimmer database unavailable. Initialize and seed the local database.') from error
 
 
 @app.get("/api/health")

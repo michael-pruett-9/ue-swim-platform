@@ -1,4 +1,4 @@
-"""Isolated SQLite foundation; the API does not use this module yet."""
+"""SQLite foundation and shared read helpers."""
 import argparse
 from contextlib import contextmanager
 from pathlib import Path
@@ -9,9 +9,10 @@ TABLES = ('swimmers', 'seasons', 'class_schedule_entries', 'meets', 'events', 'r
 
 
 @contextmanager
-def connect_database(database_path=DEFAULT_DATABASE_PATH):
+def connect_database(database_path=DEFAULT_DATABASE_PATH, *, read_only=False):
     """Open a transaction with foreign keys enabled; commit/rollback and close."""
-    connection = sqlite3.connect(database_path)
+    connection = (sqlite3.connect(Path(database_path).resolve().as_uri() + '?mode=ro', uri=True)
+                  if read_only else sqlite3.connect(database_path))
     connection.row_factory = sqlite3.Row
     connection.execute('PRAGMA foreign_keys = ON')
     try:
@@ -39,9 +40,17 @@ def initialize_database(database_path=DEFAULT_DATABASE_PATH):
             connection.execute('ALTER TABLE results_upgrade RENAME TO results')
 
 
-def get_all_swimmers(database_path=DEFAULT_DATABASE_PATH):
-    with connect_database(database_path) as connection:
-        return [dict(row) for row in connection.execute('SELECT * FROM swimmers ORDER BY id')]
+def get_all_swimmers(database_path=DEFAULT_DATABASE_PATH, *, status=None):
+    """Order by ID ascending, matching the zero-padded seeded roster order."""
+    if status not in (None, 'active', 'historical'):
+        raise ValueError('Status must be active or historical.')
+    with connect_database(database_path, read_only=True) as connection:
+        query = 'SELECT * FROM swimmers'
+        parameters = ()
+        if status is not None:
+            query += ' WHERE status = ?'
+            parameters = (status,)
+        return [dict(row) for row in connection.execute(query + ' ORDER BY id', parameters)]
 
 
 def get_swimmer_schedule(swimmer_id, database_path=DEFAULT_DATABASE_PATH):
