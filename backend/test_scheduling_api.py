@@ -2,11 +2,22 @@
 
 import json
 import unittest
+import tempfile
+from pathlib import Path
 
-from main import app
+from main import app, get_database_path
+from seed_database import seed_database
 
 
 class SchedulingApiTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.database_path = Path(directory.name) / 'scheduling.sqlite3'
+        seed_database(self.database_path)
+        app.dependency_overrides[get_database_path] = lambda: self.database_path
+        self.addCleanup(app.dependency_overrides.pop, get_database_path)
+
     async def request(self, path, payload=None):
         messages = []
 

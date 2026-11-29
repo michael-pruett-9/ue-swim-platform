@@ -6,6 +6,7 @@ import test_scheduling_api
 
 
 class PracticeRecommendationApiTests(unittest.IsolatedAsyncioTestCase):
+    setUp = test_scheduling_api.SchedulingApiTests.setUp
     request = test_scheduling_api.SchedulingApiTests.request
     path = "/api/recommend-practice-windows"
 

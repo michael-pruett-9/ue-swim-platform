@@ -112,11 +112,20 @@ def health():
     return {"status": "ok"}
 
 
+def active_schedules(swimmers, database_path):
+    """Filter supplied schedules using current database status, not client status."""
+    try:
+        active_ids = {row['id'] for row in get_all_swimmers(database_path, status='active')}
+    except sqlite3.Error as error:
+        raise HTTPException(status_code=503, detail='Unable to verify active swimmers. Scheduling is unavailable until the swimmer database is accessible.') from error
+    return [swimmer.model_dump(exclude_none=True) for swimmer in swimmers if swimmer.id in active_ids]
+
+
 @app.post("/api/conflicts")
-def conflicts(request: ConflictRequest):
+def conflicts(request: ConflictRequest, database_path: Annotated[Path, Depends(get_database_path)]):
     try:
         return find_conflicts(
-            [swimmer.model_dump(exclude_none=True) for swimmer in request.swimmers],
+            active_schedules(request.swimmers, database_path),
             request.day,
             request.practiceStartTime,
             request.practiceEndTime,
@@ -127,10 +136,10 @@ def conflicts(request: ConflictRequest):
 
 
 @app.post("/api/rank-practice-windows")
-def rank_windows(request: RankingRequest):
+def rank_windows(request: RankingRequest, database_path: Annotated[Path, Depends(get_database_path)]):
     try:
         return rank_practice_windows(
-            [swimmer.model_dump(exclude_none=True) for swimmer in request.swimmers],
+            active_schedules(request.swimmers, database_path),
             request.day,
             [window.model_dump() for window in request.candidateWindows],
             request.transitionMinutes,
@@ -140,10 +149,10 @@ def rank_windows(request: RankingRequest):
 
 
 @app.post("/api/recommend-practice-windows")
-def recommend_windows(request: RecommendationRequest):
+def recommend_windows(request: RecommendationRequest, database_path: Annotated[Path, Depends(get_database_path)]):
     try:
         return recommend_practice_windows(
-            [swimmer.model_dump(exclude_none=True) for swimmer in request.swimmers],
+            active_schedules(request.swimmers, database_path),
             request.day,
             request.earliestStartTime,
             request.latestEndTime,

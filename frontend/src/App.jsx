@@ -5,6 +5,7 @@ import PerformanceView from './components/PerformanceView.jsx';
 import SwimmerView from './components/SwimmerView.jsx';
 import TimeSelector from './components/TimeSelector.jsx';
 import CoachRoster from './components/CoachRoster.jsx';
+import { loadActiveSchedules } from './utils/activeSchedules.js';
 
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const transitionOptions = [0, 5, 10, 15, 30];
@@ -110,17 +111,19 @@ function CoachView({ onSwitchRole }) {
     const timeout = setTimeout(() => controller.abort(), 10000);
 
     try {
+      const swimmers = await loadActiveSchedules(mockSchedules, controller.signal);
       const response = await fetch('/api/recommend-practice-windows', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          swimmers: mockSchedules, day: rankingDay,
+          swimmers, day: rankingDay,
           earliestStartTime, latestEndTime, practiceDurationMinutes,
           transitionMinutes: rankingTransitionMinutes,
         }),
         signal: controller.signal,
       });
       if (!response.ok) {
+        if (response.status === 503) throw new Error('Unable to verify active swimmers. Check the swimmer database and try again.');
         if (response.status === 422) {
           const details = await response.json();
           throw new Error(typeof details.detail === 'string'
@@ -155,13 +158,15 @@ function CoachView({ onSwitchRole }) {
     const timeout = setTimeout(() => controller.abort(), 10000);
 
     try {
+      const swimmers = await loadActiveSchedules(mockSchedules, controller.signal);
       const response = await fetch('/api/conflicts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ swimmers: mockSchedules, day, practiceStartTime, practiceEndTime, transitionMinutes }),
+        body: JSON.stringify({ swimmers, day, practiceStartTime, practiceEndTime, transitionMinutes }),
         signal: controller.signal,
       });
       if (!response.ok) {
+        if (response.status === 503) throw new Error('Unable to verify active swimmers. Check the swimmer database and try again.');
         if (response.status === 422) {
           throw new Error('Please check the practice times. The end must be after the start on the same day.');
         }
@@ -245,7 +250,7 @@ function CoachView({ onSwitchRole }) {
       {section === 'Scheduling' && (
         <section aria-labelledby="scheduling-heading">
           <h2 id="scheduling-heading">Scheduling</h2>
-          <p>Scheduling calculations currently use all {mockSchedules.length} fictional swimmers.</p>
+          <p>Scheduling uses fictional class schedules for currently active database swimmers only. Status is checked for each request.</p>
       <section className="panel">
         <h2>Check a Practice Time</h2>
         <form onSubmit={checkConflicts}>
